@@ -9,7 +9,6 @@ La documentation du dépôt est volontairement recentrée sur ce README afin de 
 - **Papa Matar Diop**
 - **INE** : `N00007620201`
 - **Email** : `papamatar.diop@unchk.edu.sn`
-- **Téléphone** : `+221 76 900 19 42`
 - **LinkedIn** : <https://www.linkedin.com/in/zlorg/>
 
 ## Objectif du projet
@@ -78,14 +77,25 @@ Services exposés :
 
 Le port `5100` est utilisé pour `Node A` afin d’éviter un conflit local fréquent avec `5000`.
 
+## Interface Angular
+
+Pour chaque fichier listé sur le nœud sélectionné, l'UI propose trois actions :
+
+- **Voir** : ouvre une modale d'aperçu (image, PDF, texte ou message générique pour les binaires) sans déclencher de téléchargement.
+- **Télécharger** : récupère le fichier (recherche locale puis pairs si nécessaire).
+- **Supprimer** : suppression confirmée par l'utilisateur, propagée automatiquement aux voisins via l'API.
+
+Après un upload réussi, le sélecteur de fichier est automatiquement réinitialisé.
+
 ## Fonctionnement de l’API REST
 
 - `POST /files/{filename}` : upload binaire brut
 - `GET /files/{filename}` : téléchargement distribué
 - `GET /files/internal/{filename}` : lecture locale uniquement
 - `GET /files` : liste des fichiers locaux
+- `DELETE /files/{filename}` : suppression locale et propagation aux pairs
 
-Le header interne `X-Replicated: true` est utilisé entre nœuds pour éviter les boucles de réplication.
+Le header interne `X-Replicated: true` est utilisé entre nœuds pour éviter les boucles de réplication et de suppression. En réception avec ce header, le nœud effectue uniquement l'opération locale et n'appelle pas ses propres voisins. Une `DELETE` initiale renvoie `404` si le fichier n'a été retrouvé ni localement ni sur un pair (best-effort : un voisin indisponible n'interrompt pas la propagation).
 
 Le nom de fichier doit être URL-encodé. Sont rejetés : nom vide, longueur supérieure à `255`, séparateurs `/` et `\`, octet NUL, caractères de contrôle, ainsi que `.` et `..`.
 
@@ -99,6 +109,12 @@ Le nœud sollicité sert le fichier s’il est en stockage local ; sinon il inte
 
 ![Séquence téléchargement distribué](docs/generated/sequence-download-peer.png)
 
+### Séquence — suppression propagée
+
+Une `DELETE` initiale supprime d'abord la copie locale puis appelle `DELETE /files/{filename}` avec `X-Replicated: true` sur chaque voisin (les pairs ne re-propagent pas).
+
+![Séquence suppression propagée](docs/generated/sequence-delete-propagate.png)
+
 ## Vérification rapide
 
 ```bash
@@ -111,6 +127,8 @@ curl http://localhost:5001/files
 curl http://localhost:5002/files
 
 curl http://localhost:5001/files/demo.txt --output demo.txt
+
+curl -X DELETE http://localhost:5100/files/demo.txt
 ```
 
 ## Démonstration de la tolérance aux pannes
@@ -159,11 +177,10 @@ La suite Playwright démarre une pile Docker isolée sur :
 - `5501` pour Node B
 - `5502` pour Node C
 
-## Résultat attendu
+## Ce que la plateforme offre
 
-Le système doit permettre :
-
-- d’uploader un fichier sur un nœud ;
-- de répliquer automatiquement ce fichier sur les autres peers ;
-- de retrouver un fichier depuis un autre nœud ;
-- de continuer à servir un fichier même si un peer est arrêté.
+- **Dépôt et réplication** : tout fichier envoyé à un nœud est stocké localement et répliqué automatiquement vers les pairs configurés.
+- **Lecture distribuée** : chaque nœud peut servir un fichier présent chez lui ou le récupérer sur un voisin lorsqu’il n’est pas en stockage local.
+- **Prévisualisation dans l’interface** : l’UI Angular propose un aperçu pour les images, les PDF et le texte, sans imposer de téléchargement.
+- **Suppression propagée** : une suppression initiée sur un nœud retire la copie locale et se propage aux autres nœuds qui détiennent le fichier.
+- **Service malgré l’indisponibilité d’un pair** : tant qu’au moins une copie subsiste sur un nœud joignable, le fichier reste accessible même si un autre pair est arrêté.

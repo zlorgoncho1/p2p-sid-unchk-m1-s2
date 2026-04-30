@@ -1,0 +1,60 @@
+@startuml sequence-delete-propagate
+title Diagramme de séquence — suppression d'un fichier et propagation aux voisins
+
+skinparam monochrome true
+autonumber
+
+actor "Client HTTP\n(curl, UI)" as Client
+participant "FileController\n(nœud initiant)" as FC
+participant "FileService" as FS
+participant "PeerClient" as PC
+participant "Pair voisin 1\n(HTTP)" as P1
+participant "Pair voisin 2\n(HTTP)" as P2
+
+Client -> FC : DELETE /files/{filename}\n(sans X-Replicated)
+FC -> FS : deleteFile(filename, replicated=false)
+
+group Suppression locale
+  FS -> FS : Files.deleteIfExists(localPath)
+  note right
+    **wasPresentLocally** mémorise si le fichier
+    était bien sur le stockage local du nœud.
+  end note
+end
+
+group Propagation aux pairs
+  FS -> PC : deleteReplica(baseUrlP1, filename)
+  PC -> P1 : DELETE /files/{filename}\n**X-Replicated: true**
+  P1 -> P1 : deleteFile(..., replicated=true)\n**pas** de re-propagation
+  alt fichier présent sur P1
+    P1 --> PC : 200 **REPLICATED**
+  else fichier absent sur P1
+    P1 --> PC : 404 **Not Found**
+    note right
+      Le pair distant en mode **replicated=true**
+      retourne 404 s'il n'avait pas la copie ;
+      l'erreur est ignorée par le nœud initiant.
+    end note
+  end
+  PC --> FS : succès / RuntimeException
+  FS -> PC : deleteReplica(baseUrlP2, filename)
+  PC -> P2 : DELETE /files/{filename}\n**X-Replicated: true**
+  P2 --> PC : 200 **REPLICATED** (ou erreur ignorée)
+  PC --> FS : succès / RuntimeException
+end
+
+alt fichier supprimé localement OU sur au moins un pair
+  FS --> FC : fin deleteFile
+  FC --> Client : 200 **OK**
+else fichier inconnu de tous
+  FS --> FC : ResponseStatusException 404
+  FC --> Client : 404 **Not Found**
+end
+
+note over Client, P2
+  La propagation est **best-effort** : un pair indisponible
+  ou une 4xx isolée ne bloque pas la suppression.
+  Une 200 est rendue dès qu'au moins une copie a été supprimée.
+end note
+
+@enduml
