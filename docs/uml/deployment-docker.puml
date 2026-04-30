@@ -28,7 +28,7 @@ node "Machine hôte (Docker Host)" as host <<executionEnvironment>> {
 ' Disposition : une ligne horizontale A — B — C, UI au-dessus du nœud central
 c_a -[hidden]right- c_b
 c_b -[hidden]right- c_c
-c_ui -[hidden]down- c_b
+c_ui -[hidden]- c_b
 
 ' Accès depuis le navigateur (ports publiés sur l’hôte)
 user --> c_ui : HTTP **:4200**
