@@ -1,0 +1,61 @@
+services:
+  node-a:
+    build:
+      context: ./p2p-node
+    environment:
+      SERVER_PORT: 8080
+      NODE_ID: node-a
+      NODE_STORAGE: /app/storage
+      NODE_PEERS: http://node-b:8080,http://node-c:8080
+      NODE_REPLICATION_FACTOR: 3
+    ports:
+      - "${HOST_NODE_A_PORT:-5100}:8080"
+    volumes:
+      - node-a-storage:/app/storage
+
+  node-b:
+    build:
+      context: ./p2p-node
+    environment:
+      SERVER_PORT: 8080
+      NODE_ID: node-b
+      NODE_STORAGE: /app/storage
+      NODE_PEERS: http://node-a:8080,http://node-c:8080
+      NODE_REPLICATION_FACTOR: 3
+    ports:
+      - "${HOST_NODE_B_PORT:-5001}:8080"
+    volumes:
+      - node-b-storage:/app/storage
+
+  node-c:
+    build:
+      context: ./p2p-node
+    environment:
+      SERVER_PORT: 8080
+      NODE_ID: node-c
+      NODE_STORAGE: /app/storage
+      NODE_PEERS: http://node-a:8080,http://node-b:8080
+      NODE_REPLICATION_FACTOR: 3
+    ports:
+      - "${HOST_NODE_C_PORT:-5002}:8080"
+    volumes:
+      - node-c-storage:/app/storage
+
+  ui:
+    build:
+      context: ./p2p-ui
+    depends_on:
+      - node-a
+      - node-b
+      - node-c
+    environment:
+      UI_NODE_A_URL: ${UI_NODE_A_URL:-http://localhost:5100}
+      UI_NODE_B_URL: ${UI_NODE_B_URL:-http://localhost:5001}
+      UI_NODE_C_URL: ${UI_NODE_C_URL:-http://localhost:5002}
+    ports:
+      - "${HOST_UI_PORT:-4200}:80"
+
+volumes:
+  node-a-storage:
+  node-b-storage:
+  node-c-storage:
