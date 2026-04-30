@@ -24,23 +24,26 @@ Ce projet implémente un système de partage de fichiers en architecture **peer-
 
 Chaque nœud exécute la même application Spring Boot, possède son propre stockage local et connaît une liste statique de voisins.
 
-## Architecture
+## Architecture (UML)
 
-```mermaid
-flowchart LR
-    UI[Interface Angular] --> A[Node A :5100]
-    UI --> B[Node B :5001]
-    UI --> C[Node C :5002]
-    A <--> B
-    A <--> C
-    B <--> C
-```
+### Déploiement (Docker Compose)
+
+Vue **déploiement** : conteneurs sur la machine hôte, ports publiés vers le navigateur, et échanges HTTP entre pairs sur le réseau Docker (`node-a:8080`, etc.).
+
+![Diagramme de déploiement Docker](docs/generated/deployment-docker.png)
+
+### Composants (vue logique par nœud)
+
+Vue **composants** : interface Angular, façade REST Spring Boot, service fichier, client HTTP vers les voisins, stockage local.
+
+![Diagramme de composants](docs/generated/component-system.png)
 
 ## Structure du dépôt
 
 - `p2p-node/` : backend Spring Boot d’un nœud P2P
 - `p2p-ui/` : interface Angular de démonstration
 - `e2e/` : scénarios Playwright de bout en bout
+- `docs/generated/` : figures d’architecture (PNG) affichées dans ce README
 - `docker-compose.yml` : lancement des `3` nœuds et de l’interface
 - `package.json` : outillage Playwright au niveau racine
 
@@ -86,6 +89,16 @@ Le header interne `X-Replicated: true` est utilisé entre nœuds pour éviter le
 
 Le nom de fichier doit être URL-encodé. Sont rejetés : nom vide, longueur supérieure à `255`, séparateurs `/` et `\`, octet NUL, caractères de contrôle, ainsi que `.` et `..`.
 
+### Séquence — upload et réplication
+
+![Séquence upload et réplication](docs/generated/sequence-upload-replicate.png)
+
+### Séquence — téléchargement distribué
+
+Le nœud sollicité sert le fichier s’il est en stockage local ; sinon il interroge les voisins via `GET /files/internal/{filename}` (pas de récursion de propagation sur le `GET /files` public).
+
+![Séquence téléchargement distribué](docs/generated/sequence-download-peer.png)
+
 ## Vérification rapide
 
 ```bash
@@ -107,6 +120,12 @@ docker compose stop node-b
 curl http://localhost:5002/files/demo.txt --output demo-from-node-c.txt
 docker compose start node-b
 ```
+
+### Séquence (variantes)
+
+Après réplication, un fichier peut être lu depuis un nœud alors qu’un autre est arrêté ; si le fichier est absent localement, la recherche sur les pairs peut ignorer un voisin indisponible et poursuivre vers le suivant.
+
+![Séquence tolérance aux pannes](docs/generated/sequence-fault-tolerance.png)
 
 ## Tests
 

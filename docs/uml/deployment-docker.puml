@@ -1,0 +1,57 @@
+@startuml deployment-docker
+title Diagramme de déploiement — plateforme Docker Compose (développement local)
+
+skinparam monochrome true
+skinparam nodesep 60
+skinparam ranksep 50
+skinparam linetype ortho
+
+actor "Utilisateur\n(navigateur)" as user
+
+node "Machine hôte (Docker Host)" as host <<executionEnvironment>> {
+
+  node "Conteneur ui" as c_ui <<executionEnvironment>> {
+    artifact "Image p2p-ui\n(Angular, nginx)" as art_ui
+  }
+
+  node "Conteneur node-a" as c_a <<executionEnvironment>> {
+    artifact "Image p2p-node\n(Spring Boot)" as art_a
+  }
+  node "Conteneur node-b" as c_b <<executionEnvironment>> {
+    artifact "Image p2p-node\n(Spring Boot)" as art_b
+  }
+  node "Conteneur node-c" as c_c <<executionEnvironment>> {
+    artifact "Image p2p-node\n(Spring Boot)" as art_c
+  }
+}
+
+' Disposition : une ligne horizontale A — B — C, UI au-dessus du nœud central
+c_a -[hidden]right- c_b
+c_b -[hidden]right- c_c
+c_ui -[hidden]down- c_b
+
+' Accès depuis le navigateur (ports publiés sur l’hôte)
+user --> c_ui : HTTP **:4200**
+user --> c_a : HTTP **:5100**
+user --> c_b : HTTP **:5001**
+user --> c_c : HTTP **:5002**
+
+' UI vers les trois backends (libellés courts pour limiter le texte sur les traits)
+c_ui ..> c_a : localhost
+c_ui ..> c_b : localhost
+c_ui ..> c_c : localhost
+
+note right of c_c
+  **Depuis l’UI** : variables **UI_NODE_*_URL**
+  (ex. `http://localhost:5100`, etc.).
+end note
+
+note bottom of host
+  **P2P entre nœuds (réseau Docker)** : chaque instance **p2p-node**
+  écoute le port **8080** dans son conteneur et appelle les voisins
+  par nom de service (**node-a**, **node-b**, **node-c**), jamais
+  par **localhost**, selon **NODE_PEERS** dans **docker-compose**.
+  La topologie logique est un **maillage** entre les trois nœuds.
+end note
+
+@enduml

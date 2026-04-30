@@ -1,0 +1,38 @@
+@startuml sequence-fault-tolerance
+title Diagramme de séquence — tolérance aux pannes (variantes)
+
+skinparam monochrome true
+autonumber
+
+actor "Utilisateur\n(curl)" as User
+participant "Nœud C\n(Spring Boot)" as NodeC
+participant "Nœud B\n(pair)" as NodeB
+participant "Nœud A\n(pair)" as NodeA
+
+== Scénario README : service depuis C pendant B arrêté ==
+
+note over User, NodeA
+  Après réplication, le fichier existe sur plusieurs nœuds.
+  **docker compose stop node-b** puis requête vers **node-c**
+  (exemple du README).
+end note
+
+User -> NodeC : GET /files/{filename}
+
+alt Fichier déjà répliqué sur C
+  NodeC -> NodeC : lecture locale réussie
+  NodeC --> User : 200, fichier
+else Fichier absent sur C — recherche sur les pairs
+  NodeC -> NodeC : lecture locale — absent
+  NodeC -> NodeB : GET /files/internal/{filename}
+  note right of NodeB
+    Si **node-b** est arrêté : échec client HTTP ;
+    le service passe au pair suivant (**searchInPeers**).
+  end note
+  NodeB --> NodeC : échec / timeout
+  NodeC -> NodeA : GET /files/internal/{filename}
+  NodeA --> NodeC : 200 + corps binaire
+  NodeC --> User : 200, fichier
+end
+
+@enduml

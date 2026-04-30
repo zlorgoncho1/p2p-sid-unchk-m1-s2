@@ -1,0 +1,39 @@
+@startuml component-system
+title Diagramme de composants — système P2P (vue logique par nœud + UI)
+
+skinparam monochrome true
+skinparam componentStyle rectangle
+
+package "Navigateur / Client HTTP" {
+  [Application Angular\n(p2p-ui)] as Angular <<subsystem>>
+}
+
+package "Nœud pair — instance Spring Boot\n(même image pour A, B, C)" as node_pkg {
+  interface "REST HTTP\n/files, /files/internal" as ApiIface
+
+  [FileController] as Ctrl <<Spring REST>>
+  [FileService] as Svc <<Spring Service>>
+  [PeerClient\n(RestPeerClient)] as PeerCli <<Spring Bean>>
+
+  ApiIface -down- Ctrl
+  Ctrl --> Svc : délègue
+  Svc --> PeerCli : uploadReplica,\ndownloadLocal,\ndeleteReplica
+
+  database "Stockage fichier local\n(NODE_STORAGE)" as Store <<file>>
+  Svc --> Store : lecture / écriture\nfichiers
+}
+
+Angular ..> ApiIface : HTTPS\ndepuis l’UI\n(GET/POST/DELETE)
+
+package "Autre nœud pair\n(voisin)" as remote {
+  [API REST\npair distant] as RemoteApi
+}
+
+PeerCli ..> RemoteApi : HTTP client\nvers NODE_PEERS\n(/files avec X-Replicated,\n/files/internal)
+
+note right of PeerCli
+  **X-Replicated: true** sur POST vers les pairs
+  pour éviter une cascade de réplication (boucles).
+end note
+
+@enduml

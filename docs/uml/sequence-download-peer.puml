@@ -1,0 +1,36 @@
+@startuml sequence-download-peer
+title Diagramme de séquence — GET /files distribué (lecture locale puis pairs)
+
+skinparam monochrome true
+autonumber
+
+actor "Client HTTP" as Client
+participant "FileController\n(nœud sollicité)" as FC
+participant "FileService" as FS
+participant "PeerClient" as PC
+participant "Pair contacté\n(HTTP)" as Peer
+
+Client -> FC : GET /files/{filename}
+FC -> FS : getFile(filename)
+
+alt Fichier présent localement
+  FS -> FS : readLocalFile(filename)
+  FS --> FC : contenu octets
+  FC --> Client : 200, corps binaire
+else Fichier absent — recherche sur les voisins
+  FS -> FS : readLocalFile — absent
+  FS -> PC : downloadLocal(baseUrlPeer, filename)
+  note right
+    **searchInPeers** interroge les voisins dans l'ordre
+    (**orderedPeers**). Chaque appel réussit sur
+    **GET /files/internal/{filename}** uniquement
+    (lecture locale côté pair, pas de propagation).
+  end note
+  PC -> Peer : GET /files/internal/{filename}
+  Peer --> PC : 200 + corps (ou 404)
+  PC --> FS : Optional<byte[]>
+  FS --> FC : contenu octets
+  FC --> Client : 200, corps binaire
+end
+
+@enduml

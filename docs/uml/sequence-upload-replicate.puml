@@ -1,0 +1,44 @@
+@startuml sequence-upload-replicate
+title Diagramme de séquence — upload client et réplication vers les voisins
+
+skinparam monochrome true
+autonumber
+
+actor "Client HTTP\n(curl, UI)" as Client
+participant "FileController\n(nœud initiant)" as FC
+participant "FileService" as FS
+participant "PeerClient" as PC
+participant "Pair voisin 1\n(HTTP)" as P1
+participant "Pair voisin 2\n(HTTP)" as P2
+
+Client -> FC : POST /files/{filename}\nContent-Type: application/octet-stream\n(sans X-Replicated)
+FC -> FS : saveFile(filename, data, replicated=false)
+
+group Persistance et réplication
+  FS -> FS : écriture sur disque local
+  note right
+    Si **replicated** est faux, appel de **replicateFile** :
+    facteur de réplication et ordre des pairs
+    (configuration **NODE_PEERS** / **orderedPeers**).
+  end note
+  FS -> PC : uploadReplica(baseUrlP1, filename, data)
+  PC -> P1 : POST /files/{filename}\n**X-Replicated: true** + corps binaire
+  P1 -> P1 : saveFile(..., replicated=true)\n**pas** de nouvelle réplication
+  P1 --> PC : 200 **REPLICATED**
+  PC --> FS : succès
+  FS -> PC : uploadReplica(baseUrlP2, filename, data)
+  PC -> P2 : POST /files/{filename}\n**X-Replicated: true** + corps binaire
+  P2 -> P2 : saveFile(..., replicated=true)
+  P2 --> PC : 200 **REPLICATED**
+  PC --> FS : succès
+end
+
+FS --> FC : fin saveFile
+FC --> Client : 200 **OK**
+
+note over Client, P2
+  Le nombre d'appels pair-à-pair suit **replicationFactor** et la disponibilité
+  des voisins (voir **FileService.replicateFile**).
+end note
+
+@enduml
