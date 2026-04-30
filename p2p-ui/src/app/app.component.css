@@ -274,7 +274,6 @@
 
 .col-action {
   text-align: right;
-  width: 1%;
   white-space: nowrap;
 }
 
@@ -416,7 +415,7 @@
 .row-actions {
   display: inline-flex;
   gap: 6px;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   justify-content: flex-end;
 }
 
@@ -575,10 +574,52 @@
   .brand-copy strong { font-size: 0.98rem; }
 }
 
+@media (max-width: 640px) {
+  .files-table {
+    display: block;
+  }
+  .files-table thead {
+    display: none;
+  }
+  .files-table tbody {
+    display: block;
+  }
+  .files-table tr {
+    display: block;
+    padding: 12px 14px;
+    border-top: 1px solid var(--color-border);
+  }
+  .files-table tbody tr:first-child {
+    border-top: 0;
+  }
+  .files-table td {
+    display: block;
+    padding: 0;
+    border: 0;
+  }
+  .files-table tbody tr + tr td {
+    border-top: 0;
+  }
+  .file-cell {
+    margin-bottom: 10px;
+  }
+  .col-action {
+    text-align: left;
+  }
+  .row-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    justify-content: flex-start;
+  }
+  .row-actions .btn-sm {
+    flex: 1 1 auto;
+    min-width: 90px;
+  }
+}
+
 @media (max-width: 480px) {
   .card { padding: 16px; }
-  .files-table td,
-  .files-table thead th { padding: 10px 12px; }
   .stat-value { font-size: 1.3rem; }
   .row-actions { gap: 4px; }
   .row-actions .btn-sm { padding: 0 8px; font-size: 0.78rem; }
