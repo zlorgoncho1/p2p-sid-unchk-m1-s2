@@ -1,0 +1,12 @@
+server:
+  port: ${SERVER_PORT:5000}
+
+node:
+  id: ${NODE_ID:node-local}
+  storage: ${NODE_STORAGE:storage_node_5000}
+  peers: ${NODE_PEERS:}
+  replication-factor: ${NODE_REPLICATION_FACTOR:2}
+
+logging:
+  level:
+    root: INFO
