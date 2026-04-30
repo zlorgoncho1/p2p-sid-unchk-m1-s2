@@ -1,0 +1,252 @@
+<div class="page">
+  <header class="masthead">
+    <div class="masthead-brand">
+      <img src="assets/logo-uvs.png" alt="Logo Université Numérique Cheikh Hamidou Kane" class="brand-logo">
+      <div class="brand-copy">
+        <p class="brand-kicker">Master IL · Systèmes d’Information Distribués</p>
+        <strong>Console P2P</strong>
+        <span>Architecture pair-à-pair, réplication et tolérance aux pannes</span>
+      </div>
+    </div>
+    <div class="masthead-actions">
+      <label class="field">
+        <span class="field-label">Nœud cible</span>
+        <select
+          data-testid="node-select"
+          class="node-select"
+          [(ngModel)]="selectedNodeUrl"
+          (change)="onNodeChange()">
+          <option *ngFor="let node of nodes" [value]="node.url">{{ node.label }} · {{ node.url }}</option>
+        </select>
+      </label>
+      <button
+        data-testid="refresh-button"
+        type="button"
+        class="btn btn-primary"
+        (click)="refreshFiles()"
+        [disabled]="loading">
+        Actualiser
+      </button>
+    </div>
+  </header>
+
+  <section class="signature">
+    <p class="signature-name">Papa Matar Diop</p>
+    <p class="signature-meta">
+      <span>INE&nbsp;: N00007620201</span>
+      <span class="signature-sep">·</span>
+      <a href="tel:+221769001942">+221&nbsp;76&nbsp;900&nbsp;19&nbsp;42</a>
+      <span class="signature-sep">·</span>
+      <a href="mailto:papamatar.diop@unchk.edu.sn">papamatar.diop&#64;unchk.edu.sn</a>
+      <span class="signature-sep">·</span>
+      <a href="https://www.linkedin.com/in/zlorg/" target="_blank" rel="noopener">LinkedIn</a>
+    </p>
+  </section>
+
+  <section class="title-block">
+    <p class="crumbs">
+      <span class="crumb-muted">Node Details</span>
+      <span class="crumb-sep">/</span>
+      <span data-testid="selected-node-label" class="crumb-current">{{ selectedNodeLabel }}</span>
+    </p>
+    <h1 class="page-title">Console de démonstration P2P</h1>
+  </section>
+
+  <div
+    data-testid="status-message"
+    class="status"
+    [class.status-success]="messageTone === 'success'"
+    [class.status-error]="messageTone === 'error'">
+    {{ message }}
+  </div>
+
+  <section class="stats">
+    <div class="stat-card stat-primary">
+      <span class="stat-value">{{ localFiles.length }}</span>
+      <span class="stat-label">Fichiers locaux</span>
+    </div>
+    <div class="stat-card stat-secondary">
+      <span class="stat-value">{{ nodes.length }}</span>
+      <span class="stat-label">Nœuds connus</span>
+    </div>
+    <div class="stat-card stat-accent">
+      <span class="stat-value">{{ selectedNodeLabel }}</span>
+      <span class="stat-label">Nœud actif</span>
+    </div>
+  </section>
+
+  <section class="card">
+    <header class="card-header">
+      <p class="card-eyebrow">Stockage local</p>
+      <h2 class="card-title">Fichiers du nœud</h2>
+    </header>
+
+    <p class="hint">Cette liste montre uniquement le stockage local du nœud sélectionné.</p>
+
+    <div class="table-wrap" *ngIf="localFiles.length > 0; else emptyState">
+      <table class="files-table">
+        <thead>
+          <tr>
+            <th>Nom du fichier</th>
+            <th class="col-action">Action</th>
+          </tr>
+        </thead>
+        <tbody data-testid="local-files-list">
+          <tr
+            *ngFor="let filename of localFiles; trackBy: trackByFilename"
+            data-testid="local-file-item"
+            [attr.data-filename]="filename">
+            <td class="file-cell">
+              <span class="file-name">{{ filename }}</span>
+            </td>
+            <td class="col-action">
+              <div class="row-actions">
+                <button
+                  data-testid="local-file-preview"
+                  [attr.data-filename]="filename"
+                  type="button"
+                  class="btn btn-ghost btn-sm"
+                  (click)="previewFile(filename)"
+                  [disabled]="loading"
+                  [attr.aria-label]="'Prévisualiser ' + filename">
+                  Voir
+                </button>
+                <button
+                  data-testid="local-file-download"
+                  [attr.data-filename]="filename"
+                  type="button"
+                  class="btn btn-ghost btn-sm"
+                  (click)="downloadFile(filename)"
+                  [disabled]="loading"
+                  [attr.aria-label]="'Télécharger ' + filename">
+                  Télécharger
+                </button>
+                <button
+                  data-testid="local-file-delete"
+                  [attr.data-filename]="filename"
+                  type="button"
+                  class="btn btn-danger btn-sm"
+                  (click)="deleteFile(filename)"
+                  [disabled]="loading"
+                  [attr.aria-label]="'Supprimer ' + filename">
+                  Supprimer
+                </button>
+              </div>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <ng-template #emptyState>
+      <p data-testid="local-files-empty" class="empty">Aucun fichier local pour ce nœud.</p>
+    </ng-template>
+  </section>
+
+  <section class="grid">
+    <article class="card">
+      <header class="card-header">
+        <p class="card-eyebrow">Upload</p>
+        <h2 class="card-title">Ajouter un fichier</h2>
+      </header>
+
+      <label class="upload-box">
+        <span>Choisir un fichier local</span>
+        <input #fileInput data-testid="file-input" type="file" (change)="onFileSelected($event)">
+      </label>
+
+      <button
+        data-testid="upload-button"
+        type="button"
+        class="btn btn-primary block"
+        (click)="uploadSelectedFile()"
+        [disabled]="loading">
+        Envoyer vers {{ selectedNodeLabel }}
+      </button>
+    </article>
+
+    <article class="card">
+      <header class="card-header">
+        <p class="card-eyebrow">Recherche distribuée</p>
+        <h2 class="card-title">Télécharger par nom</h2>
+      </header>
+
+      <p class="hint">
+        Saisis le <strong>nom exact</strong> du fichier (extension comprise). La recherche n'est pas partielle :
+        le nœud cherche d'abord en local puis interroge ses pairs.
+      </p>
+
+      <div class="download-row">
+        <input
+          data-testid="distributed-search-input"
+          type="text"
+          [(ngModel)]="downloadName"
+          placeholder="ex: rapport.txt">
+        <button
+          data-testid="distributed-search-button"
+          type="button"
+          class="btn btn-primary"
+          (click)="downloadFile()"
+          [disabled]="loading">
+          Lancer la recherche
+        </button>
+      </div>
+    </article>
+  </section>
+
+  <div
+    *ngIf="preview.open"
+    class="preview-overlay"
+    data-testid="preview-overlay"
+    role="dialog"
+    aria-modal="true"
+    [attr.aria-label]="'Aperçu de ' + preview.filename"
+    (click)="closePreview()"
+    (keydown.escape)="closePreview()"
+    tabindex="-1">
+    <div class="preview-dialog" (click)="$event.stopPropagation()">
+      <header class="preview-header">
+        <p class="preview-eyebrow">Aperçu</p>
+        <h3 data-testid="preview-filename" class="preview-title">{{ preview.filename }}</h3>
+        <button
+          data-testid="preview-close"
+          type="button"
+          class="btn btn-ghost btn-sm"
+          (click)="closePreview()"
+          aria-label="Fermer l’aperçu">
+          Fermer
+        </button>
+      </header>
+      <div class="preview-body" [attr.data-kind]="preview.kind">
+        <img
+          *ngIf="preview.kind === 'image' && preview.blobUrl"
+          data-testid="preview-image"
+          [src]="preview.blobUrl"
+          [alt]="preview.filename">
+        <iframe
+          *ngIf="preview.kind === 'pdf' && preview.blobUrl"
+          data-testid="preview-pdf"
+          [src]="preview.blobUrl"
+          [title]="preview.filename"
+          sandbox></iframe>
+        <pre
+          *ngIf="preview.kind === 'text'"
+          data-testid="preview-text"
+          class="preview-text">{{ preview.text }}</pre>
+        <div
+          *ngIf="preview.kind === 'binary'"
+          data-testid="preview-binary"
+          class="preview-binary">
+          <p>Format binaire non prévisualisable.</p>
+          <button
+            type="button"
+            class="btn btn-primary btn-sm"
+            (click)="downloadFile(preview.filename); closePreview()">
+            Télécharger pour ouvrir hors ligne
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
