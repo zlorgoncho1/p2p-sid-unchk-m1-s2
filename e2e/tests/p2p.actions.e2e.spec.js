@@ -2,6 +2,34 @@ const { test, expect } = require('@playwright/test');
 const { URLS } = require('../env');
 
 test.describe('UI · actions par fichier (preview / delete)', () => {
+  const createdFilenames = new Set();
+
+  test.afterEach(async ({ page }) => {
+    for (const name of createdFilenames) {
+      for (const url of [URLS.nodeA, URLS.nodeB, URLS.nodeC]) {
+        try {
+          await page.request.delete(`${url}/files/${name}`, {
+            headers: { 'X-Replicated': 'true' }
+          });
+        } catch {
+          // best-effort cleanup
+        }
+      }
+      await expect
+        .poll(async () => {
+          const checks = await Promise.all(
+            [URLS.nodeA, URLS.nodeB, URLS.nodeC].map(async (url) => {
+              const res = await page.request.get(`${url}/files/internal/${name}`);
+              return res.status();
+            })
+          );
+          return checks.every((status) => status === 404);
+        })
+        .toBe(true);
+    }
+    createdFilenames.clear();
+  });
+
   test.beforeEach(async ({ page }) => {
     await page.goto('/');
     await expect(
@@ -19,6 +47,7 @@ test.describe('UI · actions par fichier (preview / delete)', () => {
       data: Buffer.from(payload)
     });
     expect(upload.ok()).toBeTruthy();
+    createdFilenames.add(filename);
 
     await page.getByTestId('refresh-button').click();
     await expect(
@@ -35,6 +64,14 @@ test.describe('UI · actions par fichier (preview / delete)', () => {
 
     await page.getByTestId('preview-close').click();
     await expect(page.getByTestId('preview-overlay')).toHaveCount(0);
+
+    page.once('dialog', (dialog) => dialog.accept());
+    await page
+      .locator(`[data-testid="local-file-delete"][data-filename="${filename}"]`)
+      .click();
+    await expect(
+      page.locator(`[data-testid="local-file-item"][data-filename="${filename}"]`)
+    ).toHaveCount(0);
   });
 
   test('supprime un fichier après confirmation et propage aux pairs', async ({ page }) => {
@@ -44,6 +81,7 @@ test.describe('UI · actions par fichier (preview / delete)', () => {
       data: Buffer.from('à supprimer')
     });
     expect(upload.ok()).toBeTruthy();
+    createdFilenames.add(filename);
 
     await page.getByTestId('refresh-button').click();
     await expect(
@@ -72,6 +110,7 @@ test.describe('UI · actions par fichier (preview / delete)', () => {
       data: Buffer.from('on garde')
     });
     expect(upload.ok()).toBeTruthy();
+    createdFilenames.add(filename);
 
     await page.getByTestId('refresh-button').click();
     await expect(
@@ -86,5 +125,13 @@ test.describe('UI · actions par fichier (preview / delete)', () => {
     await expect(
       page.locator(`[data-testid="local-file-item"][data-filename="${filename}"]`)
     ).toBeVisible();
+
+    page.once('dialog', (dialog) => dialog.accept());
+    await page
+      .locator(`[data-testid="local-file-delete"][data-filename="${filename}"]`)
+      .click();
+    await expect(
+      page.locator(`[data-testid="local-file-item"][data-filename="${filename}"]`)
+    ).toHaveCount(0);
   });
 });
