@@ -1,0 +1,13 @@
+{
+  "name": "p2p-replication-e2e",
+  "version": "0.0.1",
+  "private": true,
+  "scripts": {
+    "e2e:install": "playwright install chromium",
+    "e2e:test": "playwright test",
+    "e2e:test:headed": "playwright test --headed"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.59.1"
+  }
+}
